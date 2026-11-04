@@ -108,8 +108,22 @@ if eeleopard_available:
         def decode(self, received, erasures = None,**kwargs): # pyright: ignore[reportIncompatibleMethodOverride]  That's the point
             data = received[:self.k ]
             ecc = received[self.k:]
+            if erasures is not None:
+                e_data = erasures[:self.k]
+                e_ecc = erasures[self.k:]
+                erasures_bool = np.concatenate((e_ecc, e_data))
+            else:
+                erasures_bool = None
+##code for erasures by index.  we only need to support a bool array.
+#            if erasures is not None:
+#                swapped_erasure_idx = np.array(erasures).copy()
+#                for i in range(len(swapped_erasure_idx)):
+#                    if swapped_erasure_idx[i] < self.k:
+#                        swapped_erasure_idx[i] += self.n - self.k
+#                    else:
+#                        swapped_erasure_idx[i] -= self.k
             orig_codeword = np.concatenate((ecc,data))
-            dec_result = super().decode(orig_codeword, erasures,**kwargs)
+            dec_result = super().decode(orig_codeword, erasures_bool,**kwargs)
             return (dec_result.message, dec_result.num_errors,dec_result.error_positions)
 
     __all__.append( "WrappedLeopard" )
