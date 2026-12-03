@@ -154,7 +154,15 @@ class BaseNBlockCodec:
             assert inner_n<inner_alphabet_size
         self.inner_n = inner_n
         
-        self.inner_coder = galois.ReedSolomon(n=inner_alphabet_size-1,d=inner_d,field=galois.GF(inner_alphabet_size))
+        if inner_alphabet_size in {32, 128, 256}:
+            try:
+                import fastrs
+                self.inner_coder = fastrs.ReedSolomon(n=inner_alphabet_size-1,d=inner_d,field=fastrs.GF(inner_alphabet_size))
+            except ImportError:
+                logger.warning("fastrs library not available.  Falling back to galois library for inner code.")
+                self.inner_coder = galois.ReedSolomon(n=inner_alphabet_size-1,d=inner_d,field=galois.GF(inner_alphabet_size))
+        else:
+            self.inner_coder = galois.ReedSolomon(n=inner_alphabet_size-1,d=inner_d,field=galois.GF(inner_alphabet_size))
         #  in units of symbols (there are q=inner_alphabet_size possible symbols)
         #  ##################strand (n symbols)#######################
         #  # message                         # index #   redundancy  #
@@ -442,8 +450,9 @@ class BaseNBlockCodec:
         ## TODO: handle erasures in inner code.
 
         # I'm sure it'll be a (FieldArray,int) ----------------V
-        chunked_data:list[Tuple[galois.FieldArray,int]] = [self.inner_coder.decode(d,errors=True) for d in data if d != []] #type:ignore
-        
+        #chunked_data:list[Tuple[galois.FieldArray,int]] = [self.inner_coder.decode(d,errors=True) for d in data if d != []] #type:ignore
+        chunked_data = self.inner_coder.decode(data,errors=True)  #type:ignore
+        chunked_data:list[Tuple[galois.FieldArray,int]] = zip(chunked_data[0],chunked_data[1]) 
 
         # handle outer decode
         ordered_chunks:list[bytes|None] = [None] * n_strands
